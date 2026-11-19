@@ -13,9 +13,9 @@ import java.util.List;
 @Repository
 public interface ConversationRepository extends JpaRepository<Conversation, UUID> {
     
-    @Query("SELECT c FROM Conversation c WHERE (c.initiatorId = :u1 AND c.recipientId = :u2) OR (c.initiatorId = :u2 AND c.recipientId = :u1)")
+    @Query("SELECT c FROM Conversation c WHERE (c.initiator.id = :u1 AND c.recipient.id = :u2) OR (c.initiator.id = :u2 AND c.recipient.id = :u1)")
     Optional<Conversation> findConversationBetween(@Param("u1") UUID u1, @Param("u2") UUID u2);
 
-    @Query("SELECT c FROM Conversation c WHERE c.initiatorId = :userId OR c.recipientId = :userId ORDER BY c.createdAt DESC")
+    @Query("SELECT c FROM Conversation c WHERE c.initiator.id = :userId OR c.recipient.id = :userId ORDER BY c.createdAt DESC")
     List<Conversation> findAllByParticipant(@Param("userId") UUID userId);
 }
