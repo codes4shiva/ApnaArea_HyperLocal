@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: apnaarea-backend-test
+  datasource:
+    url: jdbc:h2:mem:testdb
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    database-platform: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  mail:
+    host: localhost
+    port: 1025
+    username: test
+    password: test
+  web:
+    cors:
+      allowed-origins: http://localhost:3000,http://localhost:5173
+      allowed-methods: GET,POST,PUT,DELETE,OPTIONS,PATCH
+      allowed-headers: '*'
+      allow-credentials: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  forward-headers-strategy: FRAMEWORK
+
+jwt:
+  secret: test-secret-key-that-is-long-enough-for-32-bytes-minimum
+  expiration: 3600000
+
+mail:
+  from: test@example.com
+
+app:
+  cookie:
+    secure: false
+  otp:
+    log-to-console: true
+
+logging:
+  level:
+    root: WARN
+    org.springframework.web: INFO
+    org.springframework.security: INFO
