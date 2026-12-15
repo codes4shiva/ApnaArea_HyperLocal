@@ -1,32 +1,47 @@
 package com.apnaarea.domain;
 
 import jakarta.persistence.*;
-import lombok.*;
-import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "follows", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"follower_id", "following_id"})
-})
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Entity
+@Table(name = "follows", uniqueConstraints = {
+    @UniqueConstraint(name = "uq_follower_following", columnNames = {"follower_id", "following_id"})
+}, indexes = {
+    @Index(name = "idx_follows_follower", columnList = "follower_id"),
+    @Index(name = "idx_follows_following", columnList = "following_id")
+})
 public class Follow {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "follower_id", nullable = false)
-    private UUID followerId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "follower_id", nullable = false)
+    private User follower;
 
-    @Column(name = "following_id", nullable = false)
-    private UUID followingId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "following_id", nullable = false)
+    private User following;
 
-    @Builder.Default
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
 }

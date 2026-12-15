@@ -121,3 +121,76 @@ VITE_CLOUDINARY_UPLOAD_PRESET=your_upload_preset
 ```
 
 
+
+
+---
+
+## 🔒 Security
+
+This section outlines the security measures implemented to protect user data and prevent abuse.
+
+### Authentication & Token Management
+
+- **JWT (JSON Web Tokens):** Stateless authentication using HS256 symmetric signing
+  - Access Token: 15-minute expiry
+  - Refresh Token: 7-day expiry with automatic rotation on use
+  - Tokens stored in httpOnly cookies (SameSite=Lax) scoped to `/api/v1/auth`
+- **Password Hashing:** BCrypt with cost factor 12 (adaptive, slow by design)
+- **OTP Verification:**
+  - SHA-256 hashing for OTP storage (never plain text)
+  - 10-minute expiration per OTP
+  - 5 failed attempts before cooldown
+  - 60-second rate limit between resends to prevent brute-force
+
+### Abuse Protection
+
+- **Rate Limiting:** Per-email and per-IP limits (Bucket4j + Caffeine cache)
+  - Register/Forgot-password/Resend-OTP: 3 per 10min per email, 10 per hour per IP
+  - Verify-OTP: 5 per 10min per email
+  - Login: 5 failed attempts per 15min per email+IP
+  - General API: 120 requests per minute per IP
+  - 429 responses include `Retry-After` header (seconds)
+- **User Enumeration Prevention:**
+  - Already-verified emails receive no OTP on registration (prevents spam/enumeration)
+  - Non-existent emails on resend/forgot-password return success without error details
+
+### Database & Access Control
+
+- **Row-Level Security (RLS):** PostgreSQL enforces user isolation
+  - Users can only view/edit their own posts, comments, messages, followers
+  - Neighborhood creators see moderation data for their locality
+- **Secrets Management:**
+  - No secrets hardcoded (`.env` is `.gitignored`)
+  - All secrets from environment variables at runtime
+  - `application-local.yml` committed as `application-local.example.yml` with placeholders
+
+### HTTP Security Headers
+
+- **X-Content-Type-Options: nosniff** — Prevent MIME-sniffing attacks
+- **X-Frame-Options: SAMEORIGIN** — Prevent clickjacking
+- **Referrer-Policy: strict-origin-when-cross-origin** — Limit referrer leakage
+- **Strict-Transport-Security: max-age=31536000** — Force HTTPS (1 year)
+- **CSP: default-src 'self'** — Restrict content sources
+
+### Request & Response Security
+
+- **Request Size Limits:** 10MB max (multipart and regular requests)
+- **Stack Trace Masking:** Internal exceptions don't leak to clients (generic "Internal Server Error")
+- **CORS:** Whitelist allowed origins; credentials only for trusted origins
+- **Error Messages:** Generic responses for auth failures (no "user not found" hints)
+- **No Logging:** Passwords, OTPs, and tokens never logged (all @Transient in domain models)
+
+### Deployment & Infrastructure
+
+- **HTTPOnly Cookies:** Refresh tokens in httpOnly cookies (safe from XSS)
+- **SameSite=Lax:** Cookies only sent to same-site requests (CSRF mitigation)
+- **HTTPS Only:** Secure flag on all cookies; TLS enforced on production
+- **Stateless Architecture:** No server-side session state; scaling-friendly
+
+### Future Hardening (Post-MVP)
+
+- Redis for distributed rate limiting (single-instance Caffeine is documented as MVP)
+- 2FA (TOTP) for account security
+- Email verification on login from new device
+- IP whitelisting for sensitive operations
+- Real-time abuse dashboard for moderators

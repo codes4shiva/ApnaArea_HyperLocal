@@ -8,6 +8,10 @@ import com.apnaarea.dto.SocialDtos.*;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
 @Mapper(componentModel = "spring")
 public interface SocialMapper {
 
@@ -21,4 +25,12 @@ public interface SocialMapper {
 
     @Mapping(source = "conversation.id", target = "conversationId")
     MessageResponse toDto(Message message);
+
+    default LocalDateTime map(Instant value) {
+        return value == null ? null : LocalDateTime.ofInstant(value, ZoneId.systemDefault());
+    }
+
+    default Instant map(LocalDateTime value) {
+        return value == null ? null : value.atZone(ZoneId.systemDefault()).toInstant();
+    }
 }

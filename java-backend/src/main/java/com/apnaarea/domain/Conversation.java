@@ -1,32 +1,47 @@
 package com.apnaarea.domain;
 
 import jakarta.persistence.*;
-import lombok.*;
-import java.time.LocalDateTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "conversations", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"initiator_id", "recipient_id"})
-})
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Entity
+@Table(name = "conversations", uniqueConstraints = {
+    @UniqueConstraint(name = "uq_initiator_recipient", columnNames = {"initiator_id", "recipient_id"})
+}, indexes = {
+    @Index(name = "idx_conversations_initiator", columnList = "initiator_id"),
+    @Index(name = "idx_conversations_recipient", columnList = "recipient_id")
+})
 public class Conversation {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.AUTO)
+    @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "initiator_id", nullable = false)
-    private UUID initiatorId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "initiator_id", nullable = false)
+    private User initiator;
 
-    @Column(name = "recipient_id", nullable = false)
-    private UUID recipientId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "recipient_id", nullable = false)
+    private User recipient;
 
-    @Builder.Default
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (createdAt == null) {
+            createdAt = Instant.now();
+        }
+    }
+
 }
