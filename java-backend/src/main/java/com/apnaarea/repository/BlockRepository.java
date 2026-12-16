@@ -6,16 +6,18 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface BlockRepository extends JpaRepository<Block, UUID> {
-    boolean existsByBlockerIdAndBlockedId(UUID blockerId, UUID blockedId);
     Optional<Block> findByBlockerIdAndBlockedId(UUID blockerId, UUID blockedId);
+    List<Block> findByBlockerId(UUID blockerId);
+    List<Block> findByBlockedId(UUID blockedId);
 
     @Query("SELECT CASE WHEN COUNT(b) > 0 THEN true ELSE false END FROM Block b " +
-           "WHERE (b.blockerId = :userA AND b.blockedId = :userB) " +
-           "OR (b.blockerId = :userB AND b.blockedId = :userA)")
+           "WHERE (b.blocker.id = :userA AND b.blocked.id = :userB) " +
+           "OR (b.blocker.id = :userB AND b.blocked.id = :userA)")
     boolean existsBlockBetween(@Param("userA") UUID userA, @Param("userB") UUID userB);
 }

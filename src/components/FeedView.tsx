@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Heart, 
   MessageSquare, 
@@ -13,7 +13,8 @@ import {
   AlertTriangle,
   ImageIcon,
   CheckCircle,
-  Clock
+  Clock,
+  Loader
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -34,6 +35,7 @@ import {
   triggerNotification,
   isUserBlocked
 } from '../data/store';
+import { postApi, PostResponse } from '../api/client';
 
 interface FeedViewProps {
   currentUser: User;
@@ -60,8 +62,46 @@ export default function FeedView({
   const [newPostText, setNewPostText] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showImagePresets, setShowImagePresets] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [backendPosts, setBackendPosts] = useState<PostResponse[]>([]);
+  const [error, setError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load posts from backend on mount and when neighborhood changes
+  useEffect(() => {
+    loadPosts();
+  }, [activeNeighborhood, searchQuery]);
+
+  const loadPosts = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const posts = await postApi.list(activeNeighborhood.id, searchQuery || undefined);
+      setBackendPosts(posts);
+    } catch (err: any) {
+      // Fall back to local store if backend unavailable
+      console.warn('Backend posts unavailable, using local store:', err.message);
+      const localPosts = getPosts()
+        .filter(p => p.neighborhoodId === activeNeighborhood.id && !p.isHidden && !isUserBlocked(currentUser.id, p.userId))
+        .filter(p => p.text.toLowerCase().includes(searchQuery?.toLowerCase() || ''))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setBackendPosts(localPosts.map(p => ({
+        id: p.id,
+        neighborhoodId: p.neighborhoodId,
+        userId: p.userId,
+        authorName: p.authorName,
+        authorAvatarUrl: p.authorAvatar,
+        text: p.text,
+        imageUrl: p.image,
+        isHidden: p.isHidden,
+        reportsCount: p.reportsCount,
+        createdAt: p.createdAt,
+      })));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -88,83 +128,81 @@ export default function FeedView({
   const [reportReason, setReportReason] = useState<any>('Spam');
   const [reportSuccessMsg, setReportSuccessMsg] = useState<string | null>(null);
 
-  const posts = getPosts()
-    .filter(p => p.neighborhoodId === activeNeighborhood.id && !p.isHidden && !isUserBlocked(currentUser.id, p.userId))
-    .filter(p => p.text.toLowerCase().includes(searchQuery.toLowerCase()))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
   const comments = getComments().filter(c => !c.isHidden);
 
   const userRole = getUserRoleInNeighborhood(currentUser.id, activeNeighborhood.id);
   const isModerator = userRole === NeighborhoodRole.MODERATOR;
 
   // Handles adding a new post
-  const handleCreatePost = (e: React.FormEvent) => {
+  const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPostText.trim()) return;
 
-    const newPost: Post = {
-      id: `post-${Date.now()}`,
-      neighborhoodId: activeNeighborhood.id,
-      userId: currentUser.id,
-      authorName: currentUser.name,
-      authorPhone: currentUser.phone,
-      authorAvatar: currentUser.avatarUrl,
-      text: newPostText,
-      image: selectedImage || undefined,
-      createdAt: new Date().toISOString(),
-      likesCount: 0,
-      commentsCount: 0,
-      reportsCount: 0,
-      isHidden: false
-    };
+    setLoading(true);
+    try {
+      await postApi.create({
+        neighborhoodId: activeNeighborhood.id,
+        text: newPostText,
+        imageUrl: selectedImage || undefined
+      });
 
-    const currentPosts = getPosts();
-    currentPosts.unshift(newPost);
-    savePosts(currentPosts);
-
-    // Reset composer
-    setNewPostText('');
-    setSelectedImage(null);
-    setShowImagePresets(false);
-    onRefresh();
+      // Reset composer
+      setNewPostText('');
+      setSelectedImage(null);
+      setShowImagePresets(false);
+      
+      // Reload posts from backend
+      await loadPosts();
+      onRefresh();
+    } catch (err: any) {
+      setError('Failed to create post');
+      console.error('Error creating post:', err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Handles deleting a post (Own post or Moderator/Admin delete override)
-  const handleDeletePost = (postId: string, postAuthorId: string) => {
+  const handleDeletePost = async (postId: string, postAuthorId: string) => {
     const isOwn = postAuthorId === currentUser.id;
     const canDelete = isOwn || isModerator;
 
     if (!canDelete) return;
 
-    const currentPosts = getPosts();
-    const filtered = currentPosts.filter(p => p.id !== postId);
-    savePosts(filtered);
-
-    // Delete associated comments too
-    const currentComments = getComments();
-    const commentsFiltered = currentComments.filter(c => c.postId !== postId);
-    saveComments(commentsFiltered);
-
-    onRefresh();
+    setLoading(true);
+    try {
+      await postApi.delete(postId);
+      await loadPosts();
+      onRefresh();
+    } catch (err: any) {
+      setError('Failed to delete post');
+      console.error('Error deleting post:', err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Handles editing own post
-  const handleSaveEditPost = (postId: string) => {
+  // Handles editing own post - simplified to use backend
+  const handleSaveEditPost = async (postId: string) => {
     if (!editPostText.trim()) return;
 
-    const currentPosts = getPosts();
-    const idx = currentPosts.findIndex(p => p.id === postId);
-    if (idx !== -1 && currentPosts[idx].userId === currentUser.id) {
-      currentPosts[idx].text = editPostText;
-      savePosts(currentPosts);
+    setLoading(true);
+    try {
+      await postApi.update(postId, { text: editPostText });
+      await loadPosts();
+      setEditingPostId(null);
+      onRefresh();
+    } catch (err: any) {
+      setError('Failed to update post');
+      console.error('Error updating post:', err.message);
+    } finally {
+      setLoading(false);
     }
-    setEditingPostId(null);
-    onRefresh();
   };
 
-  // Handles liking/unliking a post (Toggle Like)
+  // Handles liking/unliking a post - for now keep localStorage since backend doesn't have likes yet
   const handleLikePost = (postId: string, postAuthorId: string) => {
+    // Note: Backend post model doesn't have likes yet; this uses local storage for now
     const currentPosts = getPosts();
     const idx = currentPosts.findIndex(p => p.id === postId);
     if (idx !== -1) {
@@ -180,7 +218,6 @@ export default function FeedView({
         post.likedBy.push(currentUser.id);
         post.likesCount += 1;
         
-        // Trigger notification for other users
         if (postAuthorId !== currentUser.id) {
           triggerNotification(
             postAuthorId,
@@ -265,30 +302,29 @@ export default function FeedView({
   };
 
   // Handles reporting a post or comment
-  const handleSubmitReport = (e: React.FormEvent) => {
+  const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reportingItem) return;
 
-    const result = addReport(
-      currentUser.id,
-      currentUser.name,
-      reportingItem.id,
-      reportingItem.type,
-      reportingItem.text,
-      reportReason
-    );
-
-    if (result.autoHidden) {
-      setReportSuccessMsg(`Spam threshold crossed! This ${reportingItem.type.toLowerCase()} has been AUTO-HIDDEN immediately from the neighborhood feed for Admin review. Thank you for keeping our community safe.`);
-    } else {
+    setLoading(true);
+    try {
+      await postApi.report(reportingItem.id, {
+        reason: reportReason
+      });
+      
       setReportSuccessMsg(`Content reported successfully for "${reportReason}". Flagged for review.`);
+      
+      setTimeout(() => {
+        setReportingItem(null);
+        setReportSuccessMsg(null);
+        onRefresh();
+      }, 4500);
+    } catch (err: any) {
+      setError('Failed to report content');
+      console.error('Error reporting:', err.message);
+    } finally {
+      setLoading(false);
     }
-
-    setTimeout(() => {
-      setReportingItem(null);
-      setReportSuccessMsg(null);
-      onRefresh();
-    }, 4500);
   };
 
   return (
@@ -389,14 +425,14 @@ export default function FeedView({
 
       {/* FEED LISTINGS */}
       <div className="space-y-4" id="posts-list-root">
-        {posts.length === 0 ? (
+        {backendPosts.length === 0 ? (
           <div className="bg-[#fdfdfb] border border-[#1A1A1A] p-12 text-center rounded-none">
             <Smile size={32} className="mx-auto text-[#1A1A1A]/40" />
             <h4 className="font-serif italic font-semibold text-sm text-[#1A1A1A] mt-2">Zero active posts</h4>
             <p className="text-xs text-[#1A1A1A]/60 mt-1 font-serif italic">Be the first to say hello to your neighbors in {activeNeighborhood.name}!</p>
           </div>
         ) : (
-          posts.map((post) => {
+          backendPosts.map((post) => {
             const isOwnPost = post.userId === currentUser.id;
             const postComments = comments.filter(c => c.postId === post.id);
             const isPostExpanded = expandedPostId === post.id;
@@ -417,7 +453,7 @@ export default function FeedView({
                     title={`View ${post.authorName}'s Profile`}
                   >
                     <img 
-                      src={post.authorAvatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=100'} 
+                      src={post.authorAvatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=100'} 
                       alt={post.authorName} 
                       className="w-10 h-10 object-cover border border-[#e1e1de] group-hover:border-[#1A1A1A] shrink-0 rounded-full transition-colors"
                       referrerPolicy="no-referrer"
@@ -489,10 +525,10 @@ export default function FeedView({
                 </div>
 
                 {/* Post Image */}
-                {post.image && (
+                {post.imageUrl && (
                   <div className="overflow-hidden border border-[#1A1A1A] rounded-none">
                     <img 
-                      src={post.image} 
+                      src={post.imageUrl} 
                       alt="Local update visual" 
                       className="w-full max-h-96 object-cover" 
                       referrerPolicy="no-referrer"

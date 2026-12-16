@@ -7,6 +7,7 @@ import {
   initializeStore 
 } from './data/store';
 import { User, Neighborhood, NeighborhoodRole, PlatformRole } from './types';
+import { getAccessToken, setAccessToken, UserResponse } from './api/client';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import FeedView from './components/FeedView';
@@ -20,13 +21,41 @@ import ChatOverlay from './components/ChatOverlay';
 import UserProfileModal from './components/UserProfileModal';
 import { ShieldCheck, UserCheck, Compass } from 'lucide-react';
 import LandingPage from './components/LandingPage';
+import AuthScreen from './components/AuthScreen';
 
 export default function App() {
+  // Check if user is already authenticated via JWT token
+  const [isAuthenticated, setIsAuthenticated] = useState(!!getAccessToken());
+  const [authUser, setAuthUser] = useState<UserResponse | null>(null);
+
   // Initialize standard seeds if localStorage is vacant
   useEffect(() => {
     initializeStore();
   }, []);
 
+  const handleLogout = () => {
+    setAccessToken(null);
+    setIsAuthenticated(false);
+    setAuthUser(null);
+  };
+
+  // If not authenticated, show AuthScreen
+  if (!isAuthenticated || !authUser) {
+    return (
+      <AuthScreen
+        onAuthSuccess={(user) => {
+          setAuthUser(user);
+          setIsAuthenticated(true);
+        }}
+      />
+    );
+  }
+
+  // Otherwise, use the existing local store-based app
+  return <LocalApp onLogout={handleLogout} />;
+}
+
+function LocalApp({ onLogout }: { onLogout: () => void }) {
   const [currentUser, setCurrentUser] = useState<User>(getCurrentUser());
   const [activeNeighborhood, setActiveNeighborhood] = useState<Neighborhood>(getActiveNeighborhood());
   const [activeTab, setActiveTab] = useState<string>('feed');
@@ -35,7 +64,7 @@ export default function App() {
   const [refreshKey, setRefreshKey] = useState<number>(0);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [selectedProfileUserId, setSelectedProfileUserId] = useState<string | null>(null);
-  const [showLanding, setShowLanding] = useState<boolean>(true);
+  const [showLanding, setShowLanding] = useState<boolean>(false);
 
   // Triggered whenever notifications or data elements update
   const handleRefresh = () => {
@@ -86,7 +115,10 @@ export default function App() {
         unreadCount={unreadCount}
         onNotificationRead={handleRefresh}
         onMenuToggle={() => setIsMobileSidebarOpen(prev => !prev)}
-        onShowPortal={() => setShowLanding(true)}
+        onLogout={() => {
+          onLogout();
+          setShowLanding(false);
+        }}
       />
 
       {/* CORE WRAPPER */}

@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/apnaarea_dev
+    username: postgres
+    password: your_password_here
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: your_email@gmail.com
+    password: your_app_password_here
+
+jwt:
+  secret: your_jwt_secret_key_here_should_be_at_least_32_characters
+
+mail:
+  from: noreply@apnaarea.local
+
+app:
+  cookie:
+    secure: false
+  otp:
+    log-to-console: true
+
+spring.web.cors.allowed-origins: http://localhost:5173,http://localhost:3000

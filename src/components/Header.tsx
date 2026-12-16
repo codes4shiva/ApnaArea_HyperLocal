@@ -24,7 +24,7 @@ interface HeaderProps {
   unreadCount: number;
   onNotificationRead: () => void;
   onMenuToggle?: () => void;
-  onShowPortal?: () => void;
+  onLogout?: () => void;
 }
 
 export default function Header({ 
@@ -36,7 +36,7 @@ export default function Header({
   unreadCount,
   onNotificationRead,
   onMenuToggle,
-  onShowPortal
+  onLogout
 }: HeaderProps) {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
@@ -202,9 +202,9 @@ export default function Header({
           </div>
 
           {/* Portal button for recruiters */}
-          {onShowPortal && (
+          {onLogout && (
             <button
-              onClick={onShowPortal}
+              onClick={onLogout}
               className="flex items-center gap-1.5 bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200 px-3 py-1.5 transition-colors cursor-pointer text-[11px] font-bold uppercase tracking-wider"
               title="Return to Welcome Portal / Landing Page"
             >
@@ -290,10 +290,10 @@ export default function Header({
                   <p>This neighborhood is restricted by pincode to verified local residents only. Your profile is active and authenticated.</p>
                 </div>
 
-                {onShowPortal && (
+                {onLogout && (
                   <div className="p-2">
                     <button
-                      onClick={onShowPortal}
+                      onClick={onLogout}
                       className="w-full text-center px-3 py-2 text-[10px] font-bold bg-red-50 text-red-700 hover:bg-red-100/80 border border-red-200 transition-colors flex items-center justify-center gap-1.5 uppercase tracking-wide cursor-pointer font-sans"
                     >
                       <LogOut size={12} />

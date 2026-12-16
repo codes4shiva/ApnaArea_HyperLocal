@@ -97,6 +97,13 @@ export const SEED_NEIGHBORHOODS: Neighborhood[] = [
     description: 'Neoclassical towers, serene lakeside promenades, and a bustling neighborhood of tech builders and young families in Mumbai.',
     pincode: '400076',
     createdAt: '2026-06-08T12:00:00Z'
+  },
+  {
+    id: 'nb-vivekanand',
+    name: 'Vivekanand Colony',
+    description: 'Vibrant community in Dholpur, Rajasthan with local markets, cultural heritage, and warm neighborly connections.',
+    pincode: '321608',
+    createdAt: '2026-07-01T08:00:00Z'
   }
 ];
 
@@ -154,6 +161,42 @@ export const SEED_MEMBERSHIPS: Membership[] = [
     neighborhoodId: 'nb-miraloma',
     role: NeighborhoodRole.RESIDENT,
     createdAt: '2026-06-18T16:25:00Z'
+  },
+  // Vivekanand Colony residents
+  {
+    id: 'mem-8',
+    userId: 'user-priya',
+    neighborhoodId: 'nb-vivekanand',
+    role: NeighborhoodRole.MODERATOR,
+    createdAt: '2026-07-01T08:30:00Z'
+  },
+  {
+    id: 'mem-9',
+    userId: 'user-shivanshu',
+    neighborhoodId: 'nb-vivekanand',
+    role: NeighborhoodRole.RESIDENT,
+    createdAt: '2026-07-01T09:00:00Z'
+  },
+  {
+    id: 'mem-10',
+    userId: 'user-arjun',
+    neighborhoodId: 'nb-vivekanand',
+    role: NeighborhoodRole.RESIDENT,
+    createdAt: '2026-07-01T09:15:00Z'
+  },
+  {
+    id: 'mem-11',
+    userId: 'user-aditya',
+    neighborhoodId: 'nb-vivekanand',
+    role: NeighborhoodRole.RESIDENT,
+    createdAt: '2026-07-01T09:30:00Z'
+  },
+  {
+    id: 'mem-12',
+    userId: 'user-dianne',
+    neighborhoodId: 'nb-vivekanand',
+    role: NeighborhoodRole.RESIDENT,
+    createdAt: '2026-07-01T09:45:00Z'
   }
 ];
 
@@ -214,6 +257,78 @@ export const SEED_POSTS: Post[] = [
     likesCount: 0,
     commentsCount: 0,
     reportsCount: 4, // 4 reports
+    isHidden: false
+  },
+  // Vivekanand Colony posts
+  {
+    id: 'post-viv-1',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-priya',
+    authorName: 'Priya Nair',
+    authorPhone: '+91 87654 32109',
+    authorAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=200',
+    text: 'Welcome to Vivekanand Colony on ApnaArea! 🎉 Excited to build our neighborhood community here. Let\'s connect, share resources, and support each other.',
+    createdAt: '2026-07-01T08:00:00Z',
+    likesCount: 5,
+    commentsCount: 1,
+    reportsCount: 0,
+    isHidden: false
+  },
+  {
+    id: 'post-viv-2',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-shivanshu',
+    authorName: 'Shivanshu Sharma',
+    authorPhone: '+91 98765 43210',
+    authorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=200',
+    text: 'Great news! The local farmers market is coming to Central Square every Thursday evening. Fresh vegetables, fruits, and dairy at affordable prices! 🥕🍅',
+    image: 'https://images.unsplash.com/photo-1488459716781-6f3eeca98d5e?auto=format&fit=crop&q=80&w=600',
+    createdAt: '2026-07-01T12:00:00Z',
+    likesCount: 8,
+    commentsCount: 2,
+    reportsCount: 0,
+    isHidden: false
+  },
+  {
+    id: 'post-viv-3',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-arjun',
+    authorName: 'Arjun Patel',
+    authorPhone: '+91 76543 21098',
+    authorAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200',
+    text: 'Looking for neighbors interested in a weekly badminton game at the community center? We play every Wednesday at 6 PM. All skill levels welcome! 🏸',
+    createdAt: '2026-07-01T15:30:00Z',
+    likesCount: 3,
+    commentsCount: 1,
+    reportsCount: 0,
+    isHidden: false
+  },
+  {
+    id: 'post-viv-4',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-aditya',
+    authorName: 'Aditya Rao',
+    authorPhone: '+91 91234 56789',
+    authorAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200',
+    text: 'Has anyone noticed the potholes on Main Street near the market? Let me compile a list of all the damaged areas and report to the municipal corporation.',
+    createdAt: '2026-07-02T10:00:00Z',
+    likesCount: 4,
+    commentsCount: 0,
+    reportsCount: 0,
+    isHidden: false
+  },
+  {
+    id: 'post-viv-5',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-dianne',
+    authorName: 'Dinesh Rajput',
+    authorPhone: '+91 99999 88888',
+    authorAvatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=200',
+    text: 'Tea time book club starting next month! Looking for 5-6 interested neighbors. We\'ll meet every 2 weeks to discuss different books. Join us for literature, chai, and good company! ☕📚',
+    createdAt: '2026-07-02T14:00:00Z',
+    likesCount: 6,
+    commentsCount: 1,
+    reportsCount: 0,
     isHidden: false
   }
 ];
@@ -316,6 +431,77 @@ export const SEED_LISTINGS: Listing[] = [
     image: 'https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=600',
     status: 'SOLD', // Test Sold rendering
     createdAt: '2026-06-20T09:30:00Z'
+  },
+  // Vivekanand Colony listings
+  {
+    id: 'list-viv-1',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-shivanshu',
+    authorName: 'Shivanshu Sharma',
+    authorPhone: '+91 98765 43210',
+    title: 'Vintage Wooden Bookshelf (3-Tier)',
+    description: 'Beautiful vintage wooden bookshelf in excellent condition. Perfect for displaying books and decorative items. Very sturdy and well-maintained. Can hold 150+ books easily.',
+    price: 3500,
+    category: 'Furniture',
+    image: 'https://images.unsplash.com/photo-1543086703-cb44ec17a0a6?auto=format&fit=crop&q=80&w=600',
+    status: 'ACTIVE',
+    createdAt: '2026-07-01T09:00:00Z'
+  },
+  {
+    id: 'list-viv-2',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-priya',
+    authorName: 'Priya Nair',
+    authorPhone: '+91 87654 32109',
+    title: 'Set of 6 Ceramic Dinnerware Plates',
+    description: 'Handcrafted ceramic dinner plates made by local artisans. Food-safe, microwave and dishwasher friendly. Each plate has a unique design. Almost new, only used twice.',
+    price: 1800,
+    category: 'Kitchenware',
+    image: 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&q=80&w=600',
+    status: 'ACTIVE',
+    createdAt: '2026-07-01T10:30:00Z'
+  },
+  {
+    id: 'list-viv-3',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-arjun',
+    authorName: 'Arjun Patel',
+    authorPhone: '+91 76543 21098',
+    title: 'Mountain Bike (Trek Marlin 6)',
+    description: 'Trek Marlin 6 mountain bike in great condition. Used for weekend rides only. 21-speed gears, good tires, all gears work smoothly. Perfect for beginners and intermediate riders.',
+    price: 15000,
+    category: 'Sports',
+    image: 'https://images.unsplash.com/photo-1627482c61946-b1e17a51f28f?auto=format&fit=crop&q=80&w=600',
+    status: 'ACTIVE',
+    createdAt: '2026-07-01T14:00:00Z'
+  },
+  {
+    id: 'list-viv-4',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-aditya',
+    authorName: 'Aditya Rao',
+    authorPhone: '+91 91234 56789',
+    title: 'Vintage Typewriter (Underwood)',
+    description: 'Beautiful vintage Underwood typewriter from the 1950s. Fully functional, all keys work perfectly. Great for writers and collectors. Comes with its original carrying case.',
+    price: 8500,
+    category: 'Collectibles',
+    image: 'https://images.unsplash.com/photo-1587000217339-a4f96a1e4f9e?auto=format&fit=crop&q=80&w=600',
+    status: 'ACTIVE',
+    createdAt: '2026-07-01T16:00:00Z'
+  },
+  {
+    id: 'list-viv-5',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-dianne',
+    authorName: 'Dinesh Rajput',
+    authorPhone: '+91 99999 88888',
+    title: 'Wool Area Rug (5x7 feet)',
+    description: 'High-quality wool area rug in warm terracotta tones. Hand-woven, very durable. No stains or damage. Perfect for living rooms or bedrooms.',
+    price: 5500,
+    category: 'Home Decor',
+    image: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&q=80&w=600',
+    status: 'ACTIVE',
+    createdAt: '2026-07-02T08:00:00Z'
   }
 ];
 
@@ -352,6 +538,62 @@ export const SEED_EVENTS: Event[] = [
     dateTime: '2026-07-19T15:00:00',
     venue: 'Bakehouse Kitchen, Lane 12 Indiranagar',
     createdAt: '2026-06-29T16:00:00Z'
+  },
+  // Vivekanand Colony events
+  {
+    id: 'evt-viv-1',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-priya',
+    authorName: 'Priya Nair',
+    title: 'Community Welcome Tea & Snacks',
+    description: 'Let\'s gather as a community to welcome new members and strengthen neighborhood bonds. Tea, snacks, and good conversation for all! No RSVP required, just drop by.',
+    dateTime: '2026-07-07T17:00:00',
+    venue: 'Central Square, Vivekanand Colony',
+    createdAt: '2026-07-01T10:00:00Z'
+  },
+  {
+    id: 'evt-viv-2',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-arjun',
+    authorName: 'Arjun Patel',
+    title: 'Weekly Badminton Tournament',
+    description: 'Friendly neighborhood badminton matches every Wednesday evening. All ages and skill levels welcome. Bring your own racquet or we can provide one.',
+    dateTime: '2026-07-10T18:00:00',
+    venue: 'Community Sports Complex, Main Road',
+    createdAt: '2026-07-01T11:00:00Z'
+  },
+  {
+    id: 'evt-viv-3',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-aditya',
+    authorName: 'Aditya Rao',
+    title: 'Street Maintenance & Cleanup Drive',
+    description: 'Join us for a neighborhood cleanup initiative. We\'ll focus on cleaning streets, clearing drains, and maintaining public spaces. All age groups welcome!',
+    dateTime: '2026-07-14T07:00:00',
+    venue: 'Main Street, Vivekanand Colony',
+    createdAt: '2026-07-01T12:00:00Z'
+  },
+  {
+    id: 'evt-viv-4',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-dianne',
+    authorName: 'Dinesh Rajput',
+    title: 'Tea Time Book Club Launch',
+    description: 'Kickstart our neighborhood book club! We\'ll read "The Midnight Library" for July. Meet bi-weekly to discuss books over tea and snacks.',
+    dateTime: '2026-07-21T16:00:00',
+    venue: 'Community Center Library, Sector 2',
+    createdAt: '2026-07-02T14:00:00Z'
+  },
+  {
+    id: 'evt-viv-5',
+    neighborhoodId: 'nb-vivekanand',
+    userId: 'user-shivanshu',
+    authorName: 'Shivanshu Sharma',
+    title: 'Farmers Market Launch Celebration',
+    description: 'Join us for the grand opening of our weekly farmers market! Fresh local produce, organic dairy, and street food stalls. Live music and games for kids!',
+    dateTime: '2026-07-09T17:00:00',
+    venue: 'Central Square Market Area',
+    createdAt: '2026-07-01T13:00:00Z'
   }
 ];
 
@@ -378,6 +620,61 @@ export const SEED_RSVPS: EventRsvp[] = [
     id: 'rsvp-4',
     eventId: 'evt-2',
     userId: 'user-arjun',
+    response: 'GOING'
+  },
+  // Vivekanand Colony RSVPs
+  {
+    id: 'rsvp-viv-1',
+    eventId: 'evt-viv-1',
+    userId: 'user-priya',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-2',
+    eventId: 'evt-viv-1',
+    userId: 'user-shivanshu',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-3',
+    eventId: 'evt-viv-1',
+    userId: 'user-arjun',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-4',
+    eventId: 'evt-viv-2',
+    userId: 'user-arjun',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-5',
+    eventId: 'evt-viv-2',
+    userId: 'user-aditya',
+    response: 'INTERESTED'
+  },
+  {
+    id: 'rsvp-viv-6',
+    eventId: 'evt-viv-3',
+    userId: 'user-aditya',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-7',
+    eventId: 'evt-viv-4',
+    userId: 'user-dianne',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-8',
+    eventId: 'evt-viv-5',
+    userId: 'user-shivanshu',
+    response: 'GOING'
+  },
+  {
+    id: 'rsvp-viv-9',
+    eventId: 'evt-viv-5',
+    userId: 'user-priya',
     response: 'GOING'
   }
 ];

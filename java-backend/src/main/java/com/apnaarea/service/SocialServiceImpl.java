@@ -4,12 +4,14 @@ import com.apnaarea.domain.Block;
 import com.apnaarea.domain.Conversation;
 import com.apnaarea.domain.Follow;
 import com.apnaarea.domain.Message;
+import com.apnaarea.domain.User;
 import com.apnaarea.dto.SocialDtos.*;
 import com.apnaarea.mapper.SocialMapper;
 import com.apnaarea.repository.BlockRepository;
 import com.apnaarea.repository.ConversationRepository;
 import com.apnaarea.repository.FollowRepository;
 import com.apnaarea.repository.MessageRepository;
+import com.apnaarea.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class SocialServiceImpl implements SocialService {
     private final BlockRepository blockRepository;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final UserRepository userRepository;
     private final SocialMapper socialMapper;
 
     @Override
@@ -40,13 +43,16 @@ public class SocialServiceImpl implements SocialService {
             throw new IllegalStateException("Following action is restricted due to block constraints.");
         }
 
-        if (followRepository.existsByFollowerIdAndFollowingId(followerId, followingId)) {
+        if (followRepository.findByFollowerIdAndFollowingId(followerId, followingId).isPresent()) {
             throw new IllegalStateException("You are already following this user.");
         }
 
+        User follower = userRepository.findById(followerId).orElseThrow(() -> new IllegalArgumentException("Follower not found"));
+        User following = userRepository.findById(followingId).orElseThrow(() -> new IllegalArgumentException("Following user not found"));
+
         Follow follow = Follow.builder()
-                .followerId(followerId)
-                .followingId(followingId)
+                .follower(follower)
+                .following(following)
                 .build();
 
         Follow saved = followRepository.save(follow);
@@ -55,7 +61,8 @@ public class SocialServiceImpl implements SocialService {
 
     @Override
     public void unfollowUser(UUID followerId, UUID followingId) {
-        followRepository.deleteByFollowerIdAndFollowingId(followerId, followingId);
+        followRepository.findByFollowerIdAndFollowingId(followerId, followingId)
+                .ifPresent(followRepository::delete);
     }
 
     @Override
@@ -64,17 +71,22 @@ public class SocialServiceImpl implements SocialService {
             throw new IllegalArgumentException("A user cannot block themselves.");
         }
 
-        if (blockRepository.existsByBlockerIdAndBlockedId(blockerId, blockedId)) {
+        if (blockRepository.findByBlockerIdAndBlockedId(blockerId, blockedId).isPresent()) {
             throw new IllegalStateException("User is already blocked.");
         }
 
         // Auto-unfollow in BOTH directions (A blocks B -> unfollow B, and B unfollows A)
-        followRepository.deleteByFollowerIdAndFollowingId(blockerId, blockedId);
-        followRepository.deleteByFollowerIdAndFollowingId(blockedId, blockerId);
+        followRepository.findByFollowerIdAndFollowingId(blockerId, blockedId)
+                .ifPresent(followRepository::delete);
+        followRepository.findByFollowerIdAndFollowingId(blockedId, blockerId)
+                .ifPresent(followRepository::delete);
+
+        User blocker = userRepository.findById(blockerId).orElseThrow(() -> new IllegalArgumentException("Blocker not found"));
+        User blocked = userRepository.findById(blockedId).orElseThrow(() -> new IllegalArgumentException("Blocked user not found"));
 
         Block block = Block.builder()
-                .blockerId(blockerId)
-                .blockedId(blockedId)
+                .blocker(blocker)
+                .blocked(blocked)
                 .build();
 
         Block saved = blockRepository.save(block);
@@ -100,9 +112,11 @@ public class SocialServiceImpl implements SocialService {
 
         Conversation conversation = conversationRepository.findConversationBetween(initiatorId, recipientId)
                 .orElseGet(() -> {
+                    User initiator = userRepository.findById(initiatorId).orElseThrow(() -> new IllegalArgumentException("Initiator not found"));
+                    User recipient = userRepository.findById(recipientId).orElseThrow(() -> new IllegalArgumentException("Recipient not found"));
                     Conversation newConvo = Conversation.builder()
-                            .initiatorId(initiatorId)
-                            .recipientId(recipientId)
+                            .initiator(initiator)
+                            .recipient(recipient)
                             .build();
                     return conversationRepository.save(newConvo);
                 });
@@ -117,7 +131,7 @@ public class SocialServiceImpl implements SocialService {
                 .map(convo -> {
                     ConversationResponse dto = socialMapper.toDto(convo);
                     // Add mock metadata or retrieve user details to populate name/avatar in a real integration
-                    UUID otherId = convo.getInitiatorId().equals(userId) ? convo.getRecipientId() : convo.getInitiatorId();
+                    UUID otherId = convo.getInitiator().getId().equals(userId) ? convo.getRecipient().getId() : convo.getInitiator().getId();
                     dto.setOtherParticipantName("User " + otherId.toString().substring(0, 8));
                     dto.setOtherParticipantAvatar("https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=100");
                     return dto;
@@ -131,13 +145,15 @@ public class SocialServiceImpl implements SocialService {
                 .orElseThrow(() -> new IllegalArgumentException("Conversation not found."));
 
         // Enforce conversation freeze if any blocking exists
-        if (blockRepository.existsBlockBetween(conversation.getInitiatorId(), conversation.getRecipientId())) {
+        if (blockRepository.existsBlockBetween(conversation.getInitiator().getId(), conversation.getRecipient().getId())) {
             throw new IllegalStateException("Conversation is frozen because one of the participants is blocked.");
         }
 
+        User sender = userRepository.findById(senderId).orElseThrow(() -> new IllegalArgumentException("Sender not found"));
+
         Message message = Message.builder()
                 .conversation(conversation)
-                .senderId(senderId)
+                .sender(sender)
                 .content(content)
                 .isRead(false)
                 .build();
@@ -152,7 +168,7 @@ public class SocialServiceImpl implements SocialService {
                 .orElseThrow(() -> new IllegalArgumentException("Conversation not found."));
 
         // Check if requester is a participant
-        if (!conversation.getInitiatorId().equals(requesterId) && !conversation.getRecipientId().equals(requesterId)) {
+        if (!conversation.getInitiator().getId().equals(requesterId) && !conversation.getRecipient().getId().equals(requesterId)) {
             throw new SecurityException("You are not authorized to view this conversation.");
         }
 
@@ -160,8 +176,8 @@ public class SocialServiceImpl implements SocialService {
 
         // Mark unread messages received by requester as read
         messages.stream()
-                .filter(m -> !m.getSenderId().equals(requesterId) && !m.isRead())
-                .forEach(m -> m.setRead(true));
+                .filter(m -> !m.getSender().getId().equals(requesterId) && !m.getIsRead())
+                .forEach(m -> m.setIsRead(true));
 
         return messages.stream()
                 .map(socialMapper::toDto)
@@ -177,9 +193,9 @@ public class SocialServiceImpl implements SocialService {
             throw new SecurityException("Access to this profile has been restricted.");
         }
 
-        long followerCount = followRepository.countByFollowingId(userId);
-        long followingCount = followRepository.countByFollowerId(userId);
-        boolean isFollowing = followRepository.existsByFollowerIdAndFollowingId(viewerId, userId);
+        long followerCount = followRepository.findByFollowingId(userId).size();
+        long followingCount = followRepository.findByFollowerId(userId).size();
+        boolean isFollowing = followRepository.findByFollowerIdAndFollowingId(viewerId, userId).isPresent();
 
         return UserProfileResponse.builder()
                 .userId(userId)
@@ -189,7 +205,7 @@ public class SocialServiceImpl implements SocialService {
                 .followerCount(followerCount)
                 .followingCount(followingCount)
                 .isFollowing(isFollowing)
-                .isBlocked(blockRepository.existsByBlockerIdAndBlockedId(viewerId, userId))
+                .isBlocked(blockRepository.findByBlockerIdAndBlockedId(viewerId, userId).isPresent())
                 .build();
     }
 }

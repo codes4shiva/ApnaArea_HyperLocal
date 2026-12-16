@@ -170,6 +170,75 @@ export function initializeStore() {
         }
       } catch (e) {}
     }
+
+    // Migration: Ensure Vivekanand Colony (nb-vivekanand) seed data is merged if missing
+    try {
+      const nbs = JSON.parse(localStorage.getItem(KEYS.NEIGHBORHOODS) || '[]');
+      const hasVivekanand = nbs.some((n: any) => n.id === 'nb-vivekanand');
+      if (!hasVivekanand) {
+        // Add vivekanand neighborhood if it's missing
+        const vivekanandNb = SEED_NEIGHBORHOODS.find(n => n.id === 'nb-vivekanand');
+        if (vivekanandNb) {
+          nbs.push(vivekanandNb);
+          localStorage.setItem(KEYS.NEIGHBORHOODS, JSON.stringify(nbs));
+        }
+      }
+
+      // Ensure vivekanand memberships are merged
+      const memberships = JSON.parse(localStorage.getItem(KEYS.MEMBERSHIPS) || '[]');
+      const vivekanandSeedMemberships = SEED_MEMBERSHIPS.filter(m => m.neighborhoodId === 'nb-vivekanand');
+      for (const seedMem of vivekanandSeedMemberships) {
+        if (!memberships.some((m: any) => m.id === seedMem.id)) {
+          memberships.push(seedMem);
+        }
+      }
+      localStorage.setItem(KEYS.MEMBERSHIPS, JSON.stringify(memberships));
+
+      // Ensure vivekanand posts are merged
+      const posts = JSON.parse(localStorage.getItem(KEYS.POSTS) || '[]');
+      const vivekanandSeedPosts = SEED_POSTS.filter(p => p.neighborhoodId === 'nb-vivekanand');
+      for (const seedPost of vivekanandSeedPosts) {
+        if (!posts.some((p: any) => p.id === seedPost.id)) {
+          posts.push(seedPost);
+        }
+      }
+      localStorage.setItem(KEYS.POSTS, JSON.stringify(posts));
+
+      // Ensure vivekanand listings are merged
+      const listings = JSON.parse(localStorage.getItem(KEYS.LISTINGS) || '[]');
+      const vivekanandSeedListings = SEED_LISTINGS.filter(l => l.neighborhoodId === 'nb-vivekanand');
+      for (const seedListing of vivekanandSeedListings) {
+        if (!listings.some((l: any) => l.id === seedListing.id)) {
+          listings.push(seedListing);
+        }
+      }
+      localStorage.setItem(KEYS.LISTINGS, JSON.stringify(listings));
+
+      // Ensure vivekanand events are merged
+      const events = JSON.parse(localStorage.getItem(KEYS.EVENTS) || '[]');
+      const vivekanandSeedEvents = SEED_EVENTS.filter(e => e.neighborhoodId === 'nb-vivekanand');
+      for (const seedEvent of vivekanandSeedEvents) {
+        if (!events.some((e: any) => e.id === seedEvent.id)) {
+          events.push(seedEvent);
+        }
+      }
+      localStorage.setItem(KEYS.EVENTS, JSON.stringify(events));
+
+      // Ensure vivekanand RSVPs are merged
+      const rsvps = JSON.parse(localStorage.getItem(KEYS.RSVPS) || '[]');
+      const vivekanandSeedRsvps = SEED_RSVPS.filter(r => {
+        const eventId = r.eventId;
+        return vivekanandSeedEvents.some(e => e.id === eventId);
+      });
+      for (const seedRsvp of vivekanandSeedRsvps) {
+        if (!rsvps.some((r: any) => r.id === seedRsvp.id)) {
+          rsvps.push(seedRsvp);
+        }
+      }
+      localStorage.setItem(KEYS.RSVPS, JSON.stringify(rsvps));
+    } catch (e) {
+      // Migration failed gracefully
+    }
   }
 }
 
