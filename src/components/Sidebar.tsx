@@ -16,7 +16,9 @@ import {
   MessageSquare,
   Menu,
   X,
-  User as UserIcon
+  User as UserIcon,
+  AlertCircle,
+  Loader
 } from 'lucide-react';
 import { 
   User, 
@@ -34,6 +36,8 @@ import {
   getUserRoleInNeighborhood,
   triggerNotification
 } from '../data/store';
+import { neighborhoodApi, PincodeResponse } from '../api/client';
+import PincodeInput from './PincodeInput';
 
 interface SidebarProps {
   currentUser: User;
@@ -63,9 +67,13 @@ export default function Sidebar({
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [newPincode, setNewPincode] = useState('');
+  const [createLoading, setCreateLoading] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [resolvedPincode, setResolvedPincode] = useState<PincodeResponse | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResult, setSearchResult] = useState<Neighborhood[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const nbs = getNeighborhoods();
   const memberships = getMemberships();
@@ -84,106 +92,155 @@ export default function Sidebar({
   };
 
   // Create a new neighborhood (PRD: Creator is auto-assigned as Moderator)
-  const handleCreateNeighborhood = (e: React.FormEvent) => {
+  const handleCreateNeighborhood = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newPincode.trim()) return;
 
-    const newNbId = `nb-${Date.now()}`;
-    const newNb: Neighborhood = {
-      id: newNbId,
-      name: newName,
-      description: newDesc,
-      pincode: newPincode,
-      createdAt: new Date().toISOString()
-    };
+    setCreateError('');
+    setCreateLoading(true);
 
-    // Save neighborhood
-    const currentNbs = getNeighborhoods();
-    currentNbs.push(newNb);
-    saveNeighborhoods(currentNbs);
+    try {
+      // Call backend API to create neighborhood
+      const response = await neighborhoodApi.create({
+        name: newName.trim(),
+        description: newDesc.trim(),
+        pincode: newPincode.trim(),
+      });
 
-    // Join as MODERATOR
-    const currentMemberships = getMemberships();
-    const newMembership: Membership = {
-      id: `mem-${Date.now()}`,
-      userId: currentUser.id,
-      neighborhoodId: newNbId,
-      role: NeighborhoodRole.MODERATOR,
-      createdAt: new Date().toISOString()
-    };
-    currentMemberships.push(newMembership);
-    saveMemberships(currentMemberships);
-
-    // Update notification
-    triggerNotification(
-      currentUser.id,
-      'System',
-      'PROMOTED_MODERATOR',
-      newNbId,
-      newName
-    );
-
-    // Reset and select
-    setNewName('');
-    setNewDesc('');
-    setNewPincode('');
-    setShowCreateModal(false);
-    
-    setActiveNeighborhoodId(newNbId);
-    setActiveNeighborhood(newNb);
-    onRefresh();
-  };
-
-  // Search neighborhoods by pin or name
-  const handleSearch = (q: string) => {
-    setSearchQuery(q);
-    if (!q.trim()) {
-      setSearchResult([]);
-      return;
-    }
-    const currentNbs = getNeighborhoods();
-    const filtered = currentNbs.filter(
-      n => n.pincode.includes(q) || n.name.toLowerCase().includes(q.toLowerCase())
-    );
-    setSearchResult(filtered);
-  };
-
-  // Join a neighborhood (PRD: joins as RESIDENT)
-  const handleJoinNeighborhood = (nb: Neighborhood) => {
-    const currentMemberships = getMemberships();
-    
-    // Check if already a member
-    const exists = currentMemberships.some(
-      m => m.userId === currentUser.id && m.neighborhoodId === nb.id
-    );
-    
-    if (!exists) {
-      const newM: Membership = {
-        id: `mem-${Date.now()}`,
-        userId: currentUser.id,
-        neighborhoodId: nb.id,
-        role: NeighborhoodRole.RESIDENT,
-        createdAt: new Date().toISOString()
+      // Backend automatically creates membership with MODERATOR role
+      // For now, update local store for seamless UX
+      const newNb: Neighborhood = {
+        id: response.id,
+        name: response.name,
+        description: response.description,
+        pincode: response.pincode,
+        createdAt: response.createdAt,
+        memberCount: 1,
       };
-      currentMemberships.push(newM);
+
+      const currentNbs = getNeighborhoods();
+      currentNbs.push(newNb);
+      saveNeighborhoods(currentNbs);
+
+      // Add membership locally
+      const currentMemberships = getMemberships();
+      const newMembership: Membership = {
+        id: response.id,
+        userId: currentUser.id,
+        neighborhoodId: response.id,
+        role: NeighborhoodRole.MODERATOR,
+        createdAt: new Date().toISOString(),
+      };
+      currentMemberships.push(newMembership);
       saveMemberships(currentMemberships);
 
       triggerNotification(
         currentUser.id,
         'System',
-        'WELCOME',
-        nb.id,
-        nb.name
+        'PROMOTED_MODERATOR',
+        response.id,
+        newName
       );
-    }
 
-    setShowSearchModal(false);
-    setSearchQuery('');
-    setSearchResult([]);
+      // Reset and select
+      setNewName('');
+      setNewDesc('');
+      setNewPincode('');
+      setResolvedPincode(null);
+      setShowCreateModal(false);
+      
+      setActiveNeighborhoodId(response.id);
+      setActiveNeighborhood(newNb);
+      onRefresh();
+    } catch (err: any) {
+      setCreateError(err.message || 'Failed to create neighborhood');
+    } finally {
+      setCreateLoading(false);
+    }
+  };
+
+  // Search neighborhoods by pin or name
+  const handleSearch = async (q: string) => {
+    setSearchQuery(q);
+    if (!q.trim()) {
+      setSearchResult([]);
+      return;
+    }
     
-    setActiveNeighborhoodId(nb.id);
-    setActiveNeighborhood(nb);
-    onRefresh();
+    setSearchLoading(true);
+    try {
+      // Call backend API - passes both pincode and query filters
+      const results = await neighborhoodApi.list(q.length === 6 ? q : undefined, q.length !== 6 ? q : undefined);
+      
+      // Convert API response to local Neighborhood format
+      const neighborhoods: Neighborhood[] = results.map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        pincode: r.pincode,
+        createdAt: r.createdAt,
+        memberCount: r.memberCount,
+      }));
+      
+      setSearchResult(neighborhoods);
+    } catch (err: any) {
+      setSearchResult([]);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  // Join a neighborhood (PRD: joins as RESIDENT)
+  const handleJoinNeighborhood = async (nb: Neighborhood) => {
+    try {
+      // Call backend API to join
+      await neighborhoodApi.join(nb.id);
+
+      // Add to local state
+      const currentMemberships = getMemberships();
+      
+      // Check if already a member locally
+      const exists = currentMemberships.some(
+        m => m.userId === currentUser.id && m.neighborhoodId === nb.id
+      );
+      
+      if (!exists) {
+        const newM: Membership = {
+          id: `mem-${Date.now()}`,
+          userId: currentUser.id,
+          neighborhoodId: nb.id,
+          role: NeighborhoodRole.RESIDENT,
+          createdAt: new Date().toISOString()
+        };
+        currentMemberships.push(newM);
+        saveMemberships(currentMemberships);
+
+        triggerNotification(
+          currentUser.id,
+          'System',
+          'WELCOME',
+          nb.id,
+          nb.name
+        );
+      }
+
+      setShowSearchModal(false);
+      setSearchQuery('');
+      setSearchResult([]);
+      
+      setActiveNeighborhoodId(nb.id);
+      setActiveNeighborhood(nb);
+      onRefresh();
+    } catch (err: any) {
+      // Already joined or other error - just navigate
+      setShowSearchModal(false);
+      setSearchQuery('');
+      setSearchResult([]);
+      
+      setActiveNeighborhoodId(nb.id);
+      setActiveNeighborhood(nb);
+      onRefresh();
+    }
   };
 
   // Leave neighborhood (triggers succession rule if last moderator leaves)
@@ -494,6 +551,13 @@ export default function Sidebar({
             <p className="text-[10px] text-[#1A1A1A]/60 mt-0.5 font-serif italic">Define your local locality. You will automatically join as the first Moderator!</p>
 
             <form onSubmit={handleCreateNeighborhood} className="mt-4 space-y-3.5" id="form-create-nb">
+              {createError && (
+                <div className="bg-red-50 border border-red-200 text-red-800 p-3 flex items-start gap-2 text-xs">
+                  <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                  <span>{createError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="text-[9px] font-bold text-[#1A1A1A] uppercase tracking-wider block mb-1">Neighborhood Name</label>
                 <input 
@@ -503,27 +567,19 @@ export default function Sidebar({
                   onChange={(e) => setNewName(e.target.value)}
                   className="w-full text-xs border border-[#e1e1de] p-2.5 focus:outline-none focus:border-[#1A1A1A] bg-[#fdfdfb] rounded-none"
                   required
+                  disabled={createLoading}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[9px] font-bold text-[#1A1A1A] uppercase tracking-wider block mb-1">Pincode (ZIP)</label>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. 110016"
-                    value={newPincode} 
-                    onChange={(e) => setNewPincode(e.target.value)}
-                    className="w-full text-xs border border-[#e1e1de] p-2.5 focus:outline-none focus:border-[#1A1A1A] bg-[#fdfdfb] rounded-none"
-                    required
-                  />
-                </div>
-                <div className="flex items-end">
-                  <span className="text-[9px] text-[#1A1A1A] bg-[#f3f3f1] p-2 border border-[#e1e1de] leading-normal block font-serif italic text-center w-full">
-                    1 account per mobile number
-                  </span>
-                </div>
-              </div>
+              {/* Pincode Input with backend lookup */}
+              <PincodeInput
+                value={newPincode}
+                onChange={setNewPincode}
+                onPincodeResolved={setResolvedPincode}
+                label="Pincode (ZIP)"
+                placeholder="e.g. 560038"
+                required={true}
+              />
 
               <div>
                 <label className="text-[9px] font-bold text-[#1A1A1A] uppercase tracking-wider block mb-1">Short Description</label>
@@ -532,22 +588,48 @@ export default function Sidebar({
                   value={newDesc} 
                   onChange={(e) => setNewDesc(e.target.value)}
                   className="w-full text-xs border border-[#e1e1de] p-2.5 h-16 resize-none focus:outline-none focus:border-[#1A1A1A] bg-[#fdfdfb] rounded-none"
+                  disabled={createLoading}
                 />
               </div>
+
+              {/* Show resolved pincode details */}
+              {resolvedPincode && (
+                <div className="text-[11px] bg-blue-50 border border-blue-200 p-2.5 text-blue-700">
+                  <div className="font-semibold mb-1">Pincode verified:</div>
+                  <div>{resolvedPincode.area}, {resolvedPincode.district}</div>
+                  <div className="text-[10px] mt-1">{resolvedPincode.state}</div>
+                </div>
+              )}
 
               <div className="flex gap-2 justify-end pt-3 border-t border-[#e1e1de]">
                 <button 
                   type="button" 
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-[#1A1A1A]/75 hover:bg-[#f3f3f1] cursor-pointer rounded-none"
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    setNewName('');
+                    setNewDesc('');
+                    setNewPincode('');
+                    setResolvedPincode(null);
+                    setCreateError('');
+                  }}
+                  className="px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-[#1A1A1A]/75 hover:bg-[#f3f3f1] cursor-pointer rounded-none disabled:opacity-50"
+                  disabled={createLoading}
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
-                  className="bg-[#1A1A1A] hover:bg-[#333333] text-white px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer rounded-none"
+                  disabled={createLoading || !newPincode || !resolvedPincode}
+                  className="bg-[#1A1A1A] hover:bg-[#333333] text-white px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer rounded-none disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  Create
+                  {createLoading ? (
+                    <>
+                      <Loader size={12} className="animate-spin" />
+                      Creating...
+                    </>
+                  ) : (
+                    'Create'
+                  )}
                 </button>
               </div>
             </form>
@@ -575,7 +657,13 @@ export default function Sidebar({
               </div>
 
               <div className="space-y-2 max-h-48 overflow-y-auto" id="search-results-list">
-                {searchQuery && searchResult.length === 0 && (
+                {searchLoading && (
+                  <div className="text-center py-6">
+                    <Loader size={16} className="animate-spin text-[#1A1A1A]/60 mx-auto mb-2" />
+                    <p className="text-xs text-[#1A1A1A]/60">Searching neighborhoods...</p>
+                  </div>
+                )}
+                {searchQuery && searchResult.length === 0 && !searchLoading && (
                   <p className="text-center text-[11px] text-[#1A1A1A]/60 py-4 font-serif italic">No neighborhoods match your search query.</p>
                 )}
                 {!searchQuery && (
